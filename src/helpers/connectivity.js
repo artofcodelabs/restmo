@@ -23,4 +23,13 @@ export const sendReq = (httpMeth, url, data, opts = {}) => {
   });
 };
 
+export const readBody = async (res) => {
+  if (res.status >= 500) throw res;
+  try {
+    return await res.json();
+  } catch {
+    throw res;
+  }
+};
+
 export default sendReq;

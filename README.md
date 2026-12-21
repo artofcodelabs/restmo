@@ -269,7 +269,7 @@ Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
 });
 ```
 
-Instance requests reject with the `Response` on a 5xx. Below that they read the body whatever the status — so a rejected write can answer `{ ok: false, errors }` with a `422` — and reject with the `Response` when there is no JSON body to read (an HTML error page, an empty `404`). Static requests parse the body without looking at the status.
+Every request — static or instance, `save` and `all` included — reads the body whatever the status, so a rejected write can answer `{ ok: false, errors }` with a `422`. A 5xx, or any response whose body isn't JSON (an HTML error page, an empty `404`), rejects with the `Response` itself, so the status is there to read. `find` is the one exception: a 404 returns `null`.
 
 ## Validations ✅
 
@@ -286,7 +286,7 @@ The validators mirror the built-in [Rails](https://guides.rubyonrails.org/active
 
 ## Saving ✍️
 
-`save` sends `POST` for a new record and `PUT` for an existing one. Respond with `{ ok: true, data }` or `{ ok: false, errors }`: errors keyed by remote attribute names are assigned to the object.
+`save` sends `POST` for a new record and `PUT` for an existing one. Respond with `{ ok: true, data }` or `{ ok: false, errors }`: errors keyed by remote attribute names are assigned to the object. Any status will do, but a 5xx or a body that isn't JSON rejects with the `Response` (see _Sending requests_).
 
 ```javascript
 const coupon = new Coupon({
@@ -323,7 +323,7 @@ Coupon.find({id: 25, resource: "admin", planId: 8}).then(coupon => {
 });
 ```
 
-⚠️ Like `save`, `updateAttribute` assigns errors whatever the status the response carries, so a `422` works. See _Sending requests_ for the full contract.
+⚠️ Errors are assigned whatever the status the response carries, so a `422` works. See _Sending requests_ for the full contract.
 
 ## Reloading ♻️
 
@@ -446,6 +446,13 @@ $ npm run test
 ```
 
 # 📈 Changelog
+
+## 2.0.0  _(2026-12-21)_
+
+* **Breaking:** `save`, `all`, `find`, pagination and the static verbs read responses the way instance requests already did:
+  a 5xx, or a body that isn't JSON, rejects with the `Response` instead of resolving with a half-read body
+  or rejecting with a `SyntaxError` about the body. `find` still returns `null` on a 404
+* the four request paths now share one reader (`readBody`), so there is a single status contract to document and test
 
 ## 1.1.0  _(2026-12-17)_
 
