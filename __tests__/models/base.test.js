@@ -1,3 +1,5 @@
+import { jest } from "@jest/globals";
+
 import mockFetch from "../../__mock__/fetch.js";
 import { Config, Models } from "index";
 
@@ -204,6 +206,11 @@ describe(".find", () => {
     Config.protocolWithHost = null;
   });
 
+  it("rejects with the Response on a server error", async () => {
+    mockFetch({}, 500);
+    await expect(Article.find(7)).rejects.toMatchObject({ status: 500 });
+  });
+
   it("returns null if 404", async () => {
     mockFetch({}, 404);
     expect(await Comment.find({ id: 25, articleId: 4 })).toBe(null);
@@ -234,6 +241,33 @@ describe(".__getResourcesUrl", () => {
 });
 
 describe("#save", () => {
+  it("rejects with the Response on a server error", async () => {
+    mockFetch({}, 500);
+    await expect(new Article({ id: 7 }).save()).rejects.toMatchObject({
+      status: 500,
+    });
+  });
+
+  it("rejects with the Response when the body is not JSON", async () => {
+    window.fetch = jest.fn(async () => ({
+      status: 502,
+      json: async () => {
+        throw new SyntaxError("Unexpected token '<'");
+      },
+    }));
+    await expect(new Article({ id: 7 }).save()).rejects.toMatchObject({
+      status: 502,
+    });
+  });
+
+  it("assigns remote errors sent with a 4xx status", async () => {
+    mockFetch({ ok: false, errors: { title: ["can't be blank"] } }, 422);
+    const article = new Article({ id: 7 });
+    const resp = await article.save();
+    expect(resp.ok).toEqual(false);
+    expect(article.errors.title).toEqual(["can't be blank"]);
+  });
+
   it("properly builds URL for nested models and sets Authorization header if defined", () => {
     const mock = mockFetch();
     new Comment({

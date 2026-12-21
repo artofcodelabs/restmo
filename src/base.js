@@ -1,6 +1,6 @@
 import Validators from "./validators.js";
 import Config from "./config.js";
-import { sendReq } from "./helpers/connectivity.js";
+import { readBody, sendReq } from "./helpers/connectivity.js";
 
 class Base {
   static getIdentity() {
@@ -58,7 +58,7 @@ class Base {
     const url = `${this.__getResourcesUrl(urlParams)}/${id}`;
     const res = await sendReq("GET", url, urlParams, this.__requestOpts());
     if (res.status === 404) return null;
-    return this.__initFromJSON(await res.json(), idOrObj.resource);
+    return this.__initFromJSON(await readBody(res), idOrObj.resource);
   }
 
   static getResourcesUrlParams(opts) {
@@ -125,7 +125,7 @@ class Base {
       pageData.params,
       this.__requestOpts(),
     );
-    const data = await res.json();
+    const data = await readBody(res);
     if (Array.isArray(data)) {
       for (const record of data) {
         resp.push(this.__initFromJSON(record, pageData.resource));
@@ -332,7 +332,7 @@ class Base {
       this.serialize(),
       this.constructor.__requestOpts(),
     );
-    const data = await res.json();
+    const data = await readBody(res);
     if (!data.ok && data.errors != null) {
       this.#assignRemoteErrorMessages(data.errors);
     }
@@ -445,13 +445,7 @@ class Base {
       data,
       this.constructor.__requestOpts(),
     );
-    if (res.status >= 500) throw res;
-
-    try {
-      return await res.json();
-    } catch {
-      throw res;
-    }
+    return readBody(res);
   }
 
   #assignAttributes(data) {
